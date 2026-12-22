@@ -276,14 +276,16 @@
             <button class="btn tiny" id="loadSubFileBtn" type="button" title="PC에 있는 .vtt, .srt, .txt 자막 파일을 불러옵니다">자막 파일 열기 (.vtt/.srt)</button>
           </div>
         </div>
-        <p class="desc">유튜브 자막 스크립트를 붙여넣거나 <code>.vtt</code> / <code>.srt</code> 파일을 바로 열어 지정 구간 발언만 골라냅니다.</p>
+        <p class="desc">영상을 불러오면 한국어 자막(자동자막 포함)을 자동으로 가져와 지정 구간 발언만 골라냅니다. 안 되면 스크립트 붙여넣기·<code>.vtt</code>/<code>.srt</code> 파일 열기도 그대로 됩니다.</p>
         <ol class="guide">
-          <li>유튜브 영상 아래 <b>…더보기 → 스크립트 표시</b>에서 복사해 붙여넣거나, 4단계에서 받은 <b>.vtt 자막 파일</b>을 위 버튼(또는 드래그&amp;드롭)으로 불러옵니다.</li>
-          <li><b>구간 스크립트 추출</b>을 누르면 시작~끝 사이 발언만 중복 없이 정리해 줍니다.</li>
+          <li>영상 불러오기와 함께 자막을 자동 추출합니다. 시작·끝 시간을 바꾸면 구간 스크립트도 자동으로 갱신됩니다.</li>
+          <li>자동 추출이 안 되면 유튜브 <b>…더보기 → 스크립트 표시</b>에서 복사해 붙여넣거나 자막 파일을 여세요. 라이브 중이거나 자막이 없는 영상은 자동 추출이 안 될 수 있습니다.</li>
         </ol>
         <textarea id="transcriptInput" rows="7" placeholder="여기에 스크립트 또는 VTT/SRT 자막을 붙여넣거나 파일을 끌어다 놓으세요.&#10;예)&#10;0:00&#10;국무회의를 시작하겠습니다&#10;0:05&#10;오늘 안건은…"></textarea>
         <div class="opts">
+          <button class="btn primary" id="autoFetchBtn" type="button">스크립트 자동 추출</button>
           <button class="btn navy" id="extractBtn" type="button">구간 스크립트 추출</button>
+          <label class="checkrow" style="margin-top:0"><input type="checkbox" id="autoFetchToggle" checked /><span>영상 불러올 때 자동 추출</span></label>
           <button class="btn small on" id="tsToggleBtn" type="button" aria-pressed="true">타임스탬프 포함</button>
           <button class="btn small" id="mergeToggleBtn" type="button" aria-pressed="false">문단 합치기</button>
           <select id="bufferSelect" aria-label="구간 앞뒤 여유 시간" title="구간 경계 여유 시간">
@@ -307,7 +309,7 @@
           </span>
         </div>
         <textarea id="transcriptOut" rows="8" readonly placeholder="추출한 구간 발언이 여기에 나옵니다. 그대로 복사해 보고서·메모에 붙여넣으세요."></textarea>
-        <p class="hint">자동자막은 고유명사·숫자가 틀릴 수 있으니, 인용 전에는 구간 재생으로 한 번 확인하세요.</p>
+        <p class="hint">자동 추출 시 영상 주소(ID)가 외부 자막 서비스로 전송됩니다. 기록이 걱정되면 위 체크를 끄고 붙여넣기·파일 열기를 쓰세요. 자동자막은 고유명사·숫자가 틀릴 수 있으니 인용 전 구간 재생으로 확인하세요.</p>
       </section>
 
       <section class="panel" aria-label="파일로 자르기">
@@ -350,6 +352,8 @@
   var segments = [], editingIdx = -1;
   var segTimer = null;
   var currentRate = 1;
+  var transcriptFetchToken = 0;
+  var transcriptVideoId = null;
 
   function $(id){ return document.getElementById(id); }
   var toastEl = $("toast"), toastTimer = null;
@@ -610,6 +614,14 @@
     }
     refreshDerived();
     renderSegments();
+    if (transcriptVideoId !== id){
+      transcriptVideoId = null;
+      $("transcriptInput").value = "";
+      $("transcriptOut").value = "";
+      $("kwResults").innerHTML = "";
+      $("kwResults").classList.remove("show");
+    }
+    if ($("autoFetchToggle").checked) fetchTranscriptAuto(id);
   }
   $("loadBtn").addEventListener("click", function(){ loadVideo(); });
   $("openYtBtn").addEventListener("click", function(e){
@@ -721,6 +733,9 @@
         " -c copy clip_" + ftag + ".mp4";
     } else {
       $("cmdFfmpeg").textContent = "시작·끝 시간을 올바르게 입력하세요";
+    }
+    if (ok && $("transcriptInput").value.trim() && typeof runExtract === "function"){
+      runExtract(true);
     }
   }
 
@@ -1021,6 +1036,148 @@
       renderSegments();
       toast("구간 목록을 비웠습니다.");
     });
+  });
+
+
+  /* ---------- 스크립트 자동 추출 (설치 없이, 외부 자막 API 경유) ----------
+     GitHub Pages는 정적 페이지라 유튜브 자막을 직접 읽을 수 없음(CORS).
+     브라우저 호출을 허용하는 무료 자막 API 2곳을 순서대로 시도하고,
+     마지막으로 CORS 프록시 경유 유튜브 timedtext(한국어)를 시도한다. */
+  function fetchWithTimeout(url, opts, ms){
+    opts = opts || {};
+    if (window.AbortController){
+      var ctrl = new AbortController();
+      var timer = setTimeout(function(){ ctrl.abort(); }, ms || 15000);
+      opts.signal = ctrl.signal;
+      return fetch(url, opts).finally(function(){ clearTimeout(timer); });
+    }
+    return fetch(url, opts);
+  }
+  function normalizeSegments(list){
+    if (!Array.isArray(list)) return [];
+    var out = [];
+    list.forEach(function(seg){
+      if (!seg) return;
+      var start = (typeof seg.start === "number") ? seg.start
+        : (typeof seg.offset === "number" ? seg.offset / 1000 : null);
+      var text = cleanCaptionText(seg.text || "");
+      if (start != null && text) out.push({ t: Math.floor(start), text: text });
+    });
+    out.sort(function(a,b){ return a.t - b.t; });
+    return out;
+  }
+  function segmentsToTranscriptText(segs){
+    var lines = [], last = "";
+    segs.forEach(function(seg){
+      if (seg.text === last) return;
+      last = seg.text;
+      lines.push(fmt(seg.t));
+      lines.push(seg.text);
+    });
+    return lines.join("\n");
+  }
+  function tryTextConverter(id, lang){
+    var u = "https://youtubetextconverter.com/api/public/v1/transcript?url=" +
+      encodeURIComponent(id) + "&format=json" + (lang ? "&lang=" + lang : "");
+    return fetchWithTimeout(u, {}, 20000).then(function(res){
+      return res.json().catch(function(){ return null; }).then(function(data){
+        if (!res.ok || !data) throw new Error("api1");
+        var segs = normalizeSegments(data.segments);
+        if (!segs.length) throw new Error("empty");
+        return { segs: segs, lang: data.language || lang || "" };
+      });
+    });
+  }
+  function tryGetYtSubtitles(id, lang){
+    var body = { url: "https://www.youtube.com/watch?v=" + id, format: "json" };
+    if (lang) body.lang = lang;
+    return fetchWithTimeout("https://getytsubtitles.com/api/subtitle", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    }, 20000).then(function(res){
+      return res.json().catch(function(){ return null; }).then(function(data){
+        if (!res.ok || !data || data.success === false) throw new Error("api2");
+        var segs = normalizeSegments(data.subtitles || data.segments);
+        if (!segs.length) throw new Error("empty");
+        return { segs: segs, lang: data.language || lang || "" };
+      });
+    });
+  }
+  function tryTimedtextProxy(id){
+    var targets = [
+      "https://www.youtube.com/api/timedtext?v=" + id + "&lang=ko&fmt=json3",
+      "https://www.youtube.com/api/timedtext?v=" + id + "&lang=ko&kind=asr&fmt=json3"
+    ];
+    var proxies = [
+      function(u){ return "https://api.allorigins.win/raw?url=" + encodeURIComponent(u); },
+      function(u){ return "https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(u); }
+    ];
+    var attempts = [];
+    targets.forEach(function(t){ proxies.forEach(function(px){ attempts.push(px(t)); }); });
+    function next(i){
+      if (i >= attempts.length) return Promise.reject(new Error("proxy"));
+      return fetchWithTimeout(attempts[i], {}, 12000).then(function(res){
+        if (!res.ok) throw new Error("http");
+        return res.json();
+      }).then(function(data){
+        var segs = [];
+        (data && data.events || []).forEach(function(ev){
+          if (!ev || !ev.segs) return;
+          var text = cleanCaptionText(ev.segs.map(function(x){ return x.utf8 || ""; }).join(""));
+          if (text) segs.push({ t: Math.floor((ev.tStartMs || 0) / 1000), text: text });
+        });
+        if (!segs.length) throw new Error("empty");
+        return { segs: segs, lang: "ko" };
+      }).catch(function(){ return next(i + 1); });
+    }
+    return next(0);
+  }
+  function fetchTranscriptAuto(id){
+    if (!id){ toast("먼저 영상을 불러와 주세요."); return; }
+    var myToken = ++transcriptFetchToken;
+    var msg = $("tsMsg");
+    var btn = $("autoFetchBtn");
+    btn.disabled = true;
+    btn.textContent = "스크립트 가져오는 중…";
+    msg.textContent = "자막을 자동으로 가져오는 중입니다… (한국어 우선)";
+    msg.className = "msg";
+    var chain = [
+      function(){ return tryTextConverter(id, "ko"); },
+      function(){ return tryGetYtSubtitles(id, "ko"); },
+      function(){ return tryTextConverter(id, ""); },
+      function(){ return tryGetYtSubtitles(id, ""); },
+      function(){ return tryTimedtextProxy(id); }
+    ];
+    function attempt(i){
+      if (i >= chain.length) return Promise.reject(new Error("all"));
+      return chain[i]().catch(function(){
+        if (myToken !== transcriptFetchToken) throw new Error("stale");
+        return attempt(i + 1);
+      });
+    }
+    attempt(0).then(function(result){
+      if (myToken !== transcriptFetchToken || id !== videoId) return;
+      transcriptVideoId = id;
+      $("transcriptInput").value = segmentsToTranscriptText(result.segs);
+      msg.textContent = "자막 " + result.segs.length + "줄을 자동으로 가져왔습니다" +
+        (result.lang ? " (" + result.lang + ")" : "") + ". 구간을 바꾸면 아래 결과가 자동 갱신됩니다.";
+      msg.className = "msg ok";
+      runExtract(true);
+    }).catch(function(err){
+      if (myToken !== transcriptFetchToken || (err && err.message === "stale")) return;
+      msg.textContent = "자동 추출에 실패했습니다. 자막이 없거나 라이브 중이거나 외부 서비스가 막힌 경우입니다. 유튜브 ‘스크립트 표시’에서 복사해 붙여넣거나 자막 파일을 열어 주세요.";
+      msg.className = "msg err";
+    }).finally(function(){
+      if (myToken === transcriptFetchToken){
+        btn.disabled = false;
+        btn.textContent = "스크립트 자동 추출";
+      }
+    });
+  }
+  $("autoFetchBtn").addEventListener("click", function(){
+    if (!videoId){ toast("먼저 영상을 불러와 주세요."); return; }
+    fetchTranscriptAuto(videoId);
   });
 
   /* ---------- 자막 파일 불러오기 (.vtt / .srt / .txt) ---------- */
@@ -1397,6 +1554,8 @@
     var btn = this;
     armConfirm(btn, "전체 초기화", function(){
       clearEmbed();
+      transcriptFetchToken++;
+      transcriptVideoId = null;
       videoId = null; segments = []; editingIdx = -1;
       includeTs = true; mergePara = false; bufferSec = 0; loopOn = false;
       $("urlInput").value = "";
