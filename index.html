@@ -123,6 +123,7 @@
   ol.guide b{color:var(--ink)}
   textarea{width:100%;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:12px;resize:vertical;line-height:1.6}
   textarea:focus{outline:2px solid var(--navy);outline-offset:1px}
+  textarea.dragover{outline:2px dashed var(--navy);outline-offset:2px}
   .opts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
   .opts select{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:6px 10px;min-height:36px;font-size:13.5px}
   .searchrow{display:flex;gap:8px;margin-top:12px}
@@ -162,8 +163,8 @@
 <body>
 <div class="wrap">
   <div class="topbar">
-    <p class="lead">국무회의 등 유튜브 영상을 보면서 <strong>관련 구간만 지정해 재생·링크 공유</strong>하고, <strong>그 구간 발언만 스크립트로 뽑는</strong> 도구입니다. 작업 내용은 저장되지 않습니다.</p>
-    <button class="btn small danger" id="resetAllBtn" type="button" title="저장된 주소·구간·스크립트를 모두 비웁니다">전체 초기화</button>
+    <p class="lead">국무회의 등 유튜브 영상을 보면서 <strong>관련 구간만 지정해 재생·링크 공유</strong>하고, <strong>그 구간 발언만 스크립트로 뽑는</strong> 도구입니다. 작업 내용은 별도로 저장되지 않습니다.</p>
+    <button class="btn small danger" id="resetAllBtn" type="button" title="입력한 주소·구간·스크립트를 모두 비웁니다">전체 초기화</button>
   </div>
 
   <div class="urlbar">
@@ -270,14 +271,17 @@
       <section class="panel" aria-label="스크립트 추출">
         <div class="panel-head">
           <h2><span class="step">3</span>구간 스크립트 뽑기</h2>
+          <div>
+            <input type="file" id="subFileInput" accept=".vtt,.srt,.txt,text/vtt,text/plain" hidden />
+            <button class="btn tiny" id="loadSubFileBtn" type="button" title="PC에 있는 .vtt, .srt, .txt 자막 파일을 불러옵니다">자막 파일 열기 (.vtt/.srt)</button>
+          </div>
         </div>
-        <p class="desc">유튜브 자막 스크립트나 <code>.vtt</code> / <code>.srt</code> 자막 파일 내용을 붙여넣으면 지정 구간 발언만 골라냅니다.</p>
+        <p class="desc">유튜브 자막 스크립트를 붙여넣거나 <code>.vtt</code> / <code>.srt</code> 파일을 바로 열어 지정 구간 발언만 골라냅니다.</p>
         <ol class="guide">
-          <li>유튜브 영상 아래 <b>…더보기 → 스크립트 표시</b>를 엽니다. (또는 4단계에서 받은 <b>.vtt 자막 파일</b>을 메모장으로 엽니다)</li>
-          <li>전체를 복사해 아래 칸에 붙여넣습니다.</li>
-          <li><b>구간 스크립트 추출</b>을 누르면 시작~끝 사이 발언만 나옵니다.</li>
+          <li>유튜브 영상 아래 <b>…더보기 → 스크립트 표시</b>에서 복사해 붙여넣거나, 4단계에서 받은 <b>.vtt 자막 파일</b>을 위 버튼(또는 드래그&amp;드롭)으로 불러옵니다.</li>
+          <li><b>구간 스크립트 추출</b>을 누르면 시작~끝 사이 발언만 중복 없이 정리해 줍니다.</li>
         </ol>
-        <textarea id="transcriptInput" rows="7" placeholder="여기에 스크립트 또는 VTT/SRT 자막을 붙여넣으세요.&#10;예)&#10;0:00&#10;국무회의를 시작하겠습니다&#10;0:05&#10;오늘 안건은…"></textarea>
+        <textarea id="transcriptInput" rows="7" placeholder="여기에 스크립트 또는 VTT/SRT 자막을 붙여넣거나 파일을 끌어다 놓으세요.&#10;예)&#10;0:00&#10;국무회의를 시작하겠습니다&#10;0:05&#10;오늘 안건은…"></textarea>
         <div class="opts">
           <button class="btn navy" id="extractBtn" type="button">구간 스크립트 추출</button>
           <button class="btn small on" id="tsToggleBtn" type="button" aria-pressed="true">타임스탬프 포함</button>
@@ -317,11 +321,11 @@
           <div class="codebox"><code id="cmdClip">영상을 먼저 불러오세요</code><button class="btn small" data-copy="cmdClip" type="button">복사</button></div>
         </div>
         <div class="cmd">
-          <p class="cap">자막 파일(.vtt) 받기 <span>— 한국어 자동자막 포함 · 3단계에 그대로 붙여넣기 가능</span></p>
+          <p class="cap">자막 파일(.vtt) 받기 <span>— 한국어 자동자막 포함 · 3단계에서 파일 열기로 바로 사용</span></p>
           <div class="codebox"><code id="cmdSub">영상을 먼저 불러오세요</code><button class="btn small" data-copy="cmdSub" type="button">복사</button></div>
         </div>
         <div class="cmd">
-          <p class="cap">이미 받은 파일 자르기 <span>— ffmpeg, 재인코딩 없이 빠름</span></p>
+          <p class="cap">이미 받은 파일 자르기 <span>— ffmpeg, 재인코딩 없이 빠름 (시작점이 약간 밀리면 -c copy 대신 -c:v libx264 -c:a aac)</span></p>
           <div class="codebox"><code id="cmdFfmpeg">구간을 지정하면 명령이 생성됩니다</code><button class="btn small" data-copy="cmdFfmpeg" type="button">복사</button></div>
         </div>
 
@@ -330,7 +334,7 @@
     </div>
   </div>
 
-  <footer>작업 내용은 저장되지 않습니다. 페이지를 새로고침하거나 닫으면 입력한 영상·구간·스크립트가 사라집니다.</footer>
+  <footer>작업 내용은 브라우저에 저장되지 않습니다. 페이지를 닫거나 새로고침하면 입력한 영상·구간·스크립트가 초기화되므로, 작업 후 정리본을 복사·다운로드해 두세요.</footer>
 </div>
 <div class="toast" id="toast" role="status"></div>
 
@@ -338,12 +342,13 @@
 <script>
 (function(){
   "use strict";
-  var STORAGE_KEY = "yt_clip_tool_state_v2";
+  var YT_HOST = "https://www.youtube-nocookie.com";
   var videoId = null, player = null, playerReady = false;
-  var pendingVideoId = null;
+  var embedFrame = null, embedLoaded = false, embedHasEnd = false, embedToken = 0;
+  var apiReady = false;
   var loopOn = false, includeTs = true, mergePara = false, bufferSec = 0;
   var segments = [], editingIdx = -1;
-  var segTimer = null, saveTimer = null;
+  var segTimer = null;
   var currentRate = 1;
 
   function $(id){ return document.getElementById(id); }
@@ -354,8 +359,13 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function(){ toastEl.classList.remove("show"); }, 2300);
   }
+
   /* 브라우저 확인창은 인앱 웹뷰·샌드박스에서 막힐 수 있어 2단계 버튼 확인으로 대체 */
   function armConfirm(btn, label, action){
+    if (btn._armTimer){
+      clearTimeout(btn._armTimer);
+      btn._armTimer = null;
+    }
     if (btn.getAttribute("data-armed") === "1"){
       btn.removeAttribute("data-armed");
       btn.textContent = label;
@@ -364,13 +374,15 @@
     }
     btn.setAttribute("data-armed", "1");
     btn.textContent = "정말 할까요? 다시 누르기";
-    setTimeout(function(){
+    btn._armTimer = setTimeout(function(){
+      btn._armTimer = null;
       if (btn.getAttribute("data-armed") === "1"){
         btn.removeAttribute("data-armed");
         btn.textContent = label;
       }
     }, 3500);
   }
+
   function copyText(text, doneMsg){
     function fallback(){
       var ta = document.createElement("textarea");
@@ -394,49 +406,13 @@
     toast("파일을 내려받았습니다.");
   }
 
-  /* ---------- 자동 저장 ---------- */
-  function saveState(){
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(function(){
-      try {
-        var data = {
-          url: $("urlInput").value,
-          videoId: videoId,
-          start: $("startInput").value,
-          end: $("endInput").value,
-          segments: segments,
-          transcript: $("transcriptInput").value,
-          includeTs: includeTs,
-          mergePara: mergePara,
-          bufferSec: bufferSec,
-          exportWithScript: $("exportWithScript").checked
-        };
-        /* 기록 저장 끔 */
-      } catch(e){}
-    }, 250);
-  }
-  function restoreState(){
-    try {
-      var raw = null;
-      if (!raw) return;
-      var d = JSON.parse(raw);
-      if (!d || typeof d !== "object") return;
-      if (d.url) $("urlInput").value = d.url;
-      if (d.start) $("startInput").value = d.start;
-      if (d.end) $("endInput").value = d.end;
-      if (Array.isArray(d.segments)) segments = d.segments;
-      if (typeof d.transcript === "string") $("transcriptInput").value = d.transcript;
-      if (typeof d.includeTs === "boolean") includeTs = d.includeTs;
-      if (typeof d.mergePara === "boolean") mergePara = d.mergePara;
-      if (typeof d.bufferSec === "number") bufferSec = d.bufferSec;
-      if (typeof d.exportWithScript === "boolean") $("exportWithScript").checked = d.exportWithScript;
-      syncTranscriptButtons();
-      $("bufferSelect").value = String(bufferSec);
-      if (d.url && extractVideoId(d.url)){
-        loadVideo({ silent: true, keepTimes: true });
-      }
-    } catch(e){}
-  }
+  /* 작업 중 실수 새로고침·닫기 방지 (별도 저장 없음) */
+  window.addEventListener("beforeunload", function(e){
+    if (segments.length > 0 || $("transcriptInput").value.trim().length > 0){
+      e.preventDefault();
+      e.returnValue = "";
+    }
+  });
 
   /* ---------- 시간 변환 ---------- */
   function parseTime(str){
@@ -508,24 +484,36 @@
     return parseTime(v);
   }
 
-  /* 재생은 일반 임베드 iframe으로 먼저 연다. IFrame API 스크립트가 늦거나
-     인앱 웹뷰에서 막혀도 재생·구간 재생(start/end 파라미터)이 되고,
-     API가 준비되면 현재 iframe에 붙여 현재 위치 읽기·탐색·배속을 쓴다.
-     API 준비 전에 불러온 영상은 pendingVideoId에 대기시켜 두었다가
-     API가 도착하는 즉시 자동 연결한다. API가 끝내 오지 않아도
-     기본 임베드 플레이어만으로 핵심 기능이 동작한다. */
-  var embedFrame = null, apiReady = false;
-
   function embedUrl(vid, start, end, autoplay){
-    var u = "https://www.youtube-nocookie.com/embed/" + vid +
-      "?rel=0&playsinline=1&enablejsapi=1";
-    if (start) u += "&start=" + Math.floor(start);
-    if (end) u += "&end=" + Math.floor(end);
+    var u = YT_HOST + "/embed/" + vid + "?rel=0&playsinline=1&enablejsapi=1";
+    if (location.protocol === "http:" || location.protocol === "https:"){
+      u += "&origin=" + encodeURIComponent(location.origin);
+    }
+    if (start != null && start > 0) u += "&start=" + Math.floor(start);
+    if (end != null && end > 0) u += "&end=" + Math.floor(end);
     if (autoplay) u += "&autoplay=1";
     if (loopOn && end) u += "&loop=1&playlist=" + vid;
     return u;
   }
-  function setEmbed(src){
+  function clearEmbed(){
+    stopSegWatch();
+    embedToken++;
+    if (player){
+      try { if (player.destroy) player.destroy(); } catch(e){}
+    }
+    player = null;
+    playerReady = false;
+    embedLoaded = false;
+    embedHasEnd = false;
+    if (embedFrame && embedFrame.parentNode) embedFrame.remove();
+    embedFrame = null;
+    var leftover = $("ytFrame"); if (leftover) leftover.remove();
+    var old = $("player"); if (old) old.remove();
+  }
+  function setEmbed(src, hasEnd){
+    clearEmbed();
+    var myToken = embedToken;
+    embedHasEnd = !!hasEnd;
     var f = document.createElement("iframe");
     f.id = "ytFrame";
     f.src = src;
@@ -533,28 +521,32 @@
     f.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
     f.allowFullscreen = true;
     f.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
-    f.addEventListener("load", attachApi);
-    if (embedFrame) embedFrame.replaceWith(f);
-    else $("playerBox").appendChild(f);
+    f.addEventListener("load", function(){
+      if (myToken !== embedToken) return;
+      embedLoaded = true;
+      attachApi();
+    });
+    $("playerBox").appendChild(f);
     embedFrame = f;
-    player = null; playerReady = false;
     $("playerEmpty").style.display = "none";
-    var old = $("player"); if (old) old.remove();
-    if (!apiReady) pendingVideoId = videoId;
   }
   function attachApi(){
-    if (!apiReady || !embedFrame || player) return;
+    if (!apiReady || !embedFrame || !embedLoaded || player) return;
+    var myToken = embedToken;
     try {
+      /* youtube-nocookie.com 임베드와 postMessage origin을 일치시키기 위해 host 명시 */
       player = new YT.Player("ytFrame", {
+        host: YT_HOST,
         events: {
           onReady: function(){
+            if (myToken !== embedToken) return;
             playerReady = true;
-            pendingVideoId = null;
             if (player.setPlaybackRate){
               try { player.setPlaybackRate(currentRate); } catch(e){}
             }
           },
           onError: function(e){
+            if (myToken !== embedToken) return;
             var msg = $("urlMsg");
             msg.textContent = (e && (e.data === 101 || e.data === 150))
               ? "이 영상은 다른 사이트에서 재생이 막혀 있습니다. 아래 ‘유튜브에서 열기’로 보면서 시작·끝 시간을 직접 입력하세요."
@@ -569,7 +561,6 @@
     apiReady = true;
     attachApi();
   };
-  /* 콜백을 놓쳤을 경우를 대비한 폴링 */
   var apiPoll = setInterval(function(){
     if (window.YT && window.YT.Player){
       apiReady = true; attachApi(); clearInterval(apiPoll);
@@ -583,10 +574,8 @@
     var id = extractVideoId(url);
     var msg = $("urlMsg");
     if (!id){
-      if (!opts.silent){
-        msg.textContent = "유튜브 주소를 확인해 주세요. watch?v=… 또는 youtu.be/… 형태여야 합니다.";
-        msg.className = "msg err";
-      }
+      msg.textContent = "유튜브 주소를 확인해 주세요. watch?v=… 또는 youtu.be/… 형태여야 합니다.";
+      msg.className = "msg err";
       return;
     }
     stopSegWatch();
@@ -595,13 +584,9 @@
     if (opts.overrideId){
       $("urlInput").value = "https://www.youtube.com/watch?v=" + id;
     }
-    if (opts.silent){
-      msg.textContent = "이전 작업 내용을 복원했습니다. 재생 버튼을 눌러 이어서 작업하세요.";
-    } else {
-      msg.textContent = changed
-        ? "새 영상을 불러왔습니다. 기존에 모아둔 다른 영상의 구간은 별도 영상 태그로 구분되어 유지됩니다."
-        : "영상을 불러왔습니다. 재생이 시작되지 않으면 영상 가운데 재생 버튼을 누르세요.";
-    }
+    msg.textContent = changed
+      ? "새 영상을 불러왔습니다. 기존에 모아둔 다른 영상의 구간은 별도 영상 태그로 구분되어 유지됩니다."
+      : "영상을 불러왔습니다. 재생이 시작되지 않으면 영상 가운데 재생 버튼을 누르세요.";
     msg.className = "msg ok";
 
     var startAt = null;
@@ -613,10 +598,18 @@
         $("endInput").value = fmt(t + 60);
       }
     }
-    setEmbed(embedUrl(id, startAt, null, !opts.silent));
+
+    if (player && playerReady && !embedHasEnd && player.loadVideoById){
+      try {
+        player.loadVideoById({ videoId: id, startSeconds: startAt || 0 });
+      } catch(e){
+        setEmbed(embedUrl(id, startAt, null, true), false);
+      }
+    } else {
+      setEmbed(embedUrl(id, startAt, null, true), false);
+    }
     refreshDerived();
     renderSegments();
-    saveState();
   }
   $("loadBtn").addEventListener("click", function(){ loadVideo(); });
   $("openYtBtn").addEventListener("click", function(e){
@@ -646,6 +639,7 @@
     return null;
   }
   setInterval(function(){
+    if (!player || !playerReady) return;
     var t = currentTime();
     var d = videoDuration();
     if (t == null) $("nowTime").textContent = "--:--";
@@ -661,11 +655,13 @@
   $("seekBackBtn").addEventListener("click", function(){
     var t = currentTime();
     if (t == null){ noApiToast(); return; }
+    stopSegWatch();
     try { player.seekTo(Math.max(0, t - 5), true); } catch(e){ noApiToast(); }
   });
   $("seekFwdBtn").addEventListener("click", function(){
     var t = currentTime();
     if (t == null){ noApiToast(); return; }
+    stopSegWatch();
     var d = videoDuration();
     try { player.seekTo(d ? Math.min(d, t + 5) : t + 5, true); } catch(e){ noApiToast(); }
   });
@@ -694,14 +690,14 @@
   /* ---------- 구간 지정·재생 ---------- */
   function refreshDerived(){
     var r = getRange();
-    $("openYtBtn").href = videoId ? watchLink(videoId, r.start || 0) : "#";
+    $("openYtBtn").href = videoId ? watchLink(videoId, Math.max(0, r.start || 0)) : "#";
     var ok = (r.start != null && r.end != null && r.end > r.start);
     $("durText").textContent = ok ? fmtDur(r.end - r.start) : "시간을 확인하세요";
 
     if (videoId){
       var watch = "https://www.youtube.com/watch?v=" + videoId;
       $("cmdSub").textContent =
-        'yt-dlp --write-auto-subs --write-subs --sub-lang "ko.*" --skip-download "' + watch + '"';
+        'yt-dlp --write-auto-subs --write-subs --sub-lang "ko.*" --sub-format vtt --skip-download "' + watch + '"';
       if (ok){
         var tag = fmtHMS(r.start).replace(/:/g,"") + "-" + fmtHMS(r.end).replace(/:/g,"");
         $("cmdClip").textContent =
@@ -718,21 +714,22 @@
 
     if (ok){
       var ftag = fmtHMS(r.start).replace(/:/g,"") + "-" + fmtHMS(r.end).replace(/:/g,"");
+      var dur = r.end - r.start;
+      /* -ss를 -i 앞에 두고 -t(길이)를 사용하면 모든 ffmpeg 버전에서 일관되게 동작 */
       $("cmdFfmpeg").textContent =
-        "ffmpeg -ss " + fmtHMS(r.start) + " -to " + fmtHMS(r.end) +
-        " -i input.mp4 -c copy clip_" + ftag + ".mp4";
+        "ffmpeg -ss " + fmtHMS(r.start) + " -i input.mp4 -t " + fmtHMS(dur) +
+        " -c copy clip_" + ftag + ".mp4";
     } else {
       $("cmdFfmpeg").textContent = "시작·끝 시간을 올바르게 입력하세요";
     }
   }
 
   ["startInput","endInput"].forEach(function(id){
-    $(id).addEventListener("input", function(){ refreshDerived(); saveState(); });
+    $(id).addEventListener("input", refreshDerived);
     $(id).addEventListener("blur", function(){
       var v = parseTime($(id).value);
       if (v != null) $(id).value = fmt(v);
       refreshDerived();
-      saveState();
     });
   });
 
@@ -749,7 +746,6 @@
       if (d) next = Math.min(Math.floor(d), next);
       input.value = fmt(next);
       refreshDerived();
-      saveState();
     });
   });
 
@@ -764,38 +760,14 @@
     var sec = Math.floor(t);
     $(which === "start" ? "startInput" : "endInput").value = fmt(sec);
     refreshDerived();
-    saveState();
     toast((which === "start" ? "시작" : "끝") + " 지점을 " + fmt(sec) + " 로 지정했습니다.");
   }
   $("setStartBtn").addEventListener("click", function(){ setFromPlayer("start"); });
   $("setEndBtn").addEventListener("click", function(){ setFromPlayer("end"); });
 
   function stopSegWatch(){ if (segTimer){ clearInterval(segTimer); segTimer = null; } }
-  function playSegment(start, end, targetVideoId){
-    if (targetVideoId && targetVideoId !== videoId){
-      videoId = targetVideoId;
-      $("urlInput").value = "https://www.youtube.com/watch?v=" + targetVideoId;
-      stopSegWatch();
-      setEmbed(embedUrl(targetVideoId, start, end, true));
-      refreshDerived(); renderSegments(); saveState();
-      toast(fmt(start) + " ~ " + fmt(end) + " 구간을 재생합니다.");
-      return;
-    }
-    if (!videoId){ toast("먼저 영상을 불러와 주세요."); return; }
+  function startSegWatch(start, end){
     stopSegWatch();
-    if (!player || !playerReady){
-      /* API가 없어도 start/end 파라미터로 구간만 재생 */
-      setEmbed(embedUrl(videoId, start, end, true));
-      toast(fmt(start) + " ~ " + fmt(end) + " 구간을 재생합니다.");
-      return;
-    }
-    try {
-      player.seekTo(start, true);
-      player.playVideo();
-    } catch(e){
-      setEmbed(embedUrl(videoId, start, end, true));
-      return;
-    }
     var seekStartedAt = Date.now();
     var settled = false;
     segTimer = setInterval(function(){
@@ -806,10 +778,8 @@
       if (state !== YT.PlayerState.PLAYING) return;
       var t = currentTime();
       if (t == null) return;
-      /* 버퍼링·탐색 직후 옛 위치를 보고 즉시 멈추는 오작동 방지:
-         구간 안 위치가 확인되거나 1.4초가 지나야 종료 판정을 시작한다 */
       if (!settled){
-        if ((t >= start - 1 && t < end) || (Date.now() - seekStartedAt > 1400)){
+        if ((t >= start - 1 && t < end) || (Date.now() - seekStartedAt > 1500)){
           settled = true;
         } else {
           return;
@@ -828,12 +798,54 @@
       }
     }, 200);
   }
-  function seekToTime(t){
-    if (player && playerReady){
-      try { player.seekTo(t, true); player.playVideo(); return; } catch(e){}
+
+  function playSegment(start, end, targetVideoId){
+    var switchVid = !!(targetVideoId && targetVideoId !== videoId);
+    if (switchVid){
+      videoId = targetVideoId;
+      $("urlInput").value = "https://www.youtube.com/watch?v=" + targetVideoId;
+      refreshDerived();
+      renderSegments();
     }
-    if (videoId) setEmbed(embedUrl(videoId, t, null, true));
+    if (!videoId){ toast("먼저 영상을 불러와 주세요."); return; }
+    stopSegWatch();
+
+    /* API가 살아있으면 리로드 없이 제어 (이전 임베드에 end 제한이 걸렸던 경우도 loadVideoById로 해제) */
+    if (player && playerReady){
+      try {
+        if (switchVid || embedHasEnd){
+          player.loadVideoById({ videoId: videoId, startSeconds: start });
+          embedHasEnd = false;
+        } else {
+          player.seekTo(start, true);
+          player.playVideo();
+        }
+        startSegWatch(start, end);
+        return;
+      } catch(e){}
+    }
+    /* API가 없거나 실패했을 때는 임베드 start/end 파라미터로 구간 재생 */
+    setEmbed(embedUrl(videoId, start, end, true), true);
+    toast(fmt(start) + " ~ " + fmt(end) + " 구간을 재생합니다.");
   }
+
+  function seekToTime(t){
+    stopSegWatch();
+    if (player && playerReady){
+      try {
+        if (embedHasEnd){
+          player.loadVideoById({ videoId: videoId, startSeconds: t });
+          embedHasEnd = false;
+        } else {
+          player.seekTo(t, true);
+          player.playVideo();
+        }
+        return;
+      } catch(e){}
+    }
+    if (videoId) setEmbed(embedUrl(videoId, t, null, true), false);
+  }
+
   $("playSegBtn").addEventListener("click", function(){
     var r = validRange(true); if (r) playSegment(r.start, r.end);
   });
@@ -897,23 +909,34 @@
         var til = document.createElement("span"); til.textContent = "~"; til.style.textAlign = "center";
         var eInput = document.createElement("input"); eInput.value = fmt(seg.end); eInput.setAttribute("aria-label","끝 시간");
         rowT.appendChild(sInput); rowT.appendChild(til); rowT.appendChild(eInput);
-        var act = document.createElement("div"); act.className = "actions";
-        var saveB = document.createElement("button"); saveB.type = "button"; saveB.className = "btn small navy"; saveB.textContent = "저장";
-        saveB.addEventListener("click", function(){
+
+        function commitEdit(){
           var ns = parseTime(sInput.value), ne = parseTime(eInput.value);
           if (ns == null || ne == null || ne <= ns){ toast("시작·끝 시간을 올바르게 입력하세요."); return; }
           seg.start = ns; seg.end = ne; seg.title = tInput.value.trim();
           segments.sort(function(a,b){ return a.start - b.start; });
           editingIdx = -1;
-          renderSegments(); saveState();
+          renderSegments();
           toast("구간을 수정했습니다.");
+        }
+        function cancelEdit(){ editingIdx = -1; renderSegments(); }
+        [tInput, sInput, eInput].forEach(function(inp){
+          inp.addEventListener("keydown", function(e){
+            if (e.key === "Enter"){ e.preventDefault(); commitEdit(); }
+            else if (e.key === "Escape"){ e.preventDefault(); cancelEdit(); }
+          });
         });
+
+        var act = document.createElement("div"); act.className = "actions";
+        var saveB = document.createElement("button"); saveB.type = "button"; saveB.className = "btn small navy"; saveB.textContent = "저장";
+        saveB.addEventListener("click", commitEdit);
         var cancelB = document.createElement("button"); cancelB.type = "button"; cancelB.className = "btn small"; cancelB.textContent = "취소";
-        cancelB.addEventListener("click", function(){ editingIdx = -1; renderSegments(); });
+        cancelB.addEventListener("click", cancelEdit);
         act.appendChild(saveB); act.appendChild(cancelB);
         form.appendChild(tInput); form.appendChild(rowT); form.appendChild(act);
         div.appendChild(form);
         list.appendChild(div);
+        setTimeout(function(){ tInput.focus(); }, 0);
         return;
       }
 
@@ -961,14 +984,18 @@
       mkBtn("이 구간 지정", function(){
         $("startInput").value = fmt(seg.start);
         $("endInput").value = fmt(seg.end);
-        refreshDerived(); saveState();
+        refreshDerived();
+        if ($("transcriptInput").value.trim() && (!seg.videoId || seg.videoId === videoId)){
+          runExtract(true);
+        }
         toast("구간을 " + fmt(seg.start) + " ~ " + fmt(seg.end) + " 로 지정했습니다.");
       });
       mkBtn("수정", function(){ editingIdx = idx; renderSegments(); });
       mkBtn("삭제", function(){
         segments.splice(idx, 1);
         if (editingIdx === idx) editingIdx = -1;
-        renderSegments(); saveState();
+        else if (editingIdx > idx) editingIdx--;
+        renderSegments();
       }, "danger");
       div.appendChild(actions);
       list.appendChild(div);
@@ -981,7 +1008,7 @@
     segments.sort(function(a,b){ return a.start - b.start; });
     $("segTitle").value = "";
     editingIdx = -1;
-    renderSegments(); saveState();
+    renderSegments();
     toast("구간을 추가했습니다. (총 " + segments.length + "개)");
   });
   $("segTitle").addEventListener("keydown", function(e){
@@ -991,13 +1018,49 @@
     var btn = this;
     armConfirm(btn, "목록 비우기", function(){
       segments = []; editingIdx = -1;
-      renderSegments(); saveState();
+      renderSegments();
       toast("구간 목록을 비웠습니다.");
     });
   });
-  $("exportWithScript").addEventListener("change", saveState);
 
-  /* ---------- 스크립트 파싱 (유튜브 / VTT / SRT 통합) ---------- */
+  /* ---------- 자막 파일 불러오기 (.vtt / .srt / .txt) ---------- */
+  function readSubtitleFile(file){
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function(){
+      var text = String(reader.result || "").replace(/^\ufeff/, "");
+      $("transcriptInput").value = text;
+      var count = parseTranscript(text).filter(function(l){ return l.t != null; }).length;
+      var msg = $("tsMsg");
+      if (count > 0){
+        msg.textContent = "‘" + file.name + "’에서 자막 " + count + "줄을 불러왔습니다. 구간 스크립트 추출을 누르세요.";
+        msg.className = "msg ok";
+      } else {
+        msg.textContent = "‘" + file.name + "’을 열었지만 타임스탬프를 찾지 못했습니다. 파일 형식을 확인하세요.";
+        msg.className = "msg err";
+      }
+      toast("자막 파일을 불러왔습니다.");
+    };
+    reader.onerror = function(){ toast("파일을 읽지 못했습니다."); };
+    reader.readAsText(file, "utf-8");
+  }
+  $("loadSubFileBtn").addEventListener("click", function(){ $("subFileInput").click(); });
+  $("subFileInput").addEventListener("change", function(){
+    if (this.files && this.files[0]) readSubtitleFile(this.files[0]);
+    this.value = "";
+  });
+  var tArea = $("transcriptInput");
+  tArea.addEventListener("dragover", function(e){ e.preventDefault(); tArea.classList.add("dragover"); });
+  tArea.addEventListener("dragleave", function(){ tArea.classList.remove("dragover"); });
+  tArea.addEventListener("drop", function(e){
+    e.preventDefault();
+    tArea.classList.remove("dragover");
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]){
+      readSubtitleFile(e.dataTransfer.files[0]);
+    }
+  });
+
+  /* ---------- 스크립트 파싱 (유튜브 스크립트 / 롤링 VTT / SRT 통합) ---------- */
   function decodeEntities(s){
     return s
       .replace(/&nbsp;/g, " ")
@@ -1008,7 +1071,6 @@
       .replace(/&#39;/g, "'");
   }
   function cleanCaptionText(s){
-    /* VTT 인라인 타임태그(<00:00:01.200>), 스타일 태그(<c>, <i> 등) 제거 */
     return decodeEntities(
       String(s || "")
         .replace(/<\d{1,2}:\d{2}(?::\d{2})?[.,]\d+>/g, "")
@@ -1017,70 +1079,96 @@
   }
   function parseTranscript(raw){
     var lines = String(raw || "").split(/\r?\n/);
-    var out = [], pendingTime = null, inVttMeta = false;
+    var out = [];
     var timeOnly = /^\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?$/;
     var timeText = /^\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s+(.+)$/;
     var cueRange = /^(?:(\d{1,2}):)?(\d{2}):(\d{2})[.,]\d+\s*-->/;
+    var ytNoise = /^(스크립트|스크립트 검색|타임스탬프 전환|Transcript|Search in video)$/i;
 
-    function pushLine(t, text){
-      var cleaned = cleanCaptionText(text);
-      if (!cleaned) return;
-      /* 유튜브 자동생성 VTT에서 흔한 직전 줄 중복 제거 */
-      if (out.length){
-        var prev = out[out.length - 1];
-        if (prev.text === cleaned) return;
-        if (t != null && prev.t != null && Math.abs(t - prev.t) <= 3 && cleaned.indexOf(prev.text) === 0){
-          prev.text = cleaned;
-          return;
+    /* VTT/SRT 형식인지 사전 판별해 큐 단위 롤링 중복 제거 적용 */
+    var isCueFormat = lines.some(function(l){ return cueRange.test(l.trim()); });
+    if (isCueFormat){
+      var inSkipBlock = false, cueTime = null, cueLines = [], lastCommitted = "";
+      function flushCue(){
+        if (cueTime == null || !cueLines.length){ cueLines = []; return; }
+        for (var j = 0; j < cueLines.length; j++){
+          var txt = cleanCaptionText(cueLines[j]);
+          if (!txt) continue;
+          if (txt === lastCommitted) continue;
+          if (out.length){
+            var prev = out[out.length - 1];
+            if (prev.text === txt){ lastCommitted = txt; continue; }
+            if (prev.t != null && Math.abs(cueTime - prev.t) <= 4 && txt.indexOf(prev.text) === 0){
+              prev.text = txt;
+              lastCommitted = txt;
+              continue;
+            }
+          }
+          out.push({ t: cueTime, text: txt });
+          lastCommitted = txt;
         }
+        cueLines = [];
       }
-      out.push({ t: t, text: cleaned });
+      for (var i = 0; i < lines.length; i++){
+        var line = lines[i].trim();
+        if (!line){
+          flushCue();
+          inSkipBlock = false;
+          cueTime = null;
+          continue;
+        }
+        if (/^(WEBVTT\b|Kind:|Language:|STYLE\b|NOTE\b|REGION\b)/i.test(line)){
+          flushCue();
+          inSkipBlock = true;
+          cueTime = null;
+          continue;
+        }
+        var cm = line.match(cueRange);
+        if (cm){
+          flushCue();
+          inSkipBlock = false;
+          cueTime = (+(cm[1]||0))*3600 + (+cm[2])*60 + (+cm[3]);
+          continue;
+        }
+        if (inSkipBlock) continue;
+        /* SRT 번호 또는 VTT 큐 식별자 스킵 */
+        if (cueTime == null && i + 1 < lines.length && cueRange.test(lines[i + 1].trim())){
+          continue;
+        }
+        if (cueTime != null) cueLines.push(line);
+      }
+      flushCue();
+      return out;
     }
 
-    for (var i = 0; i < lines.length; i++){
-      var line = lines[i].trim();
-      if (!line){
-        inVttMeta = false;
-        continue;
-      }
-      if (/^WEBVTT\b/i.test(line) || /^Kind:\s*/i.test(line) || /^Language:\s*/i.test(line) || /^STYLE\b/i.test(line) || /^NOTE\b/i.test(line)){
-        inVttMeta = true;
-        continue;
-      }
-      if (inVttMeta && !cueRange.test(line) && !timeOnly.test(line) && !timeText.test(line)){
-        continue;
-      }
-      inVttMeta = false;
-
-      var cm = line.match(cueRange);
-      if (cm){
-        pendingTime = (+(cm[1]||0))*3600 + (+cm[2])*60 + (+cm[3]);
-        continue;
-      }
-      if (/^\d+$/.test(line) && i + 1 < lines.length && cueRange.test(lines[i+1].trim())){
-        continue;
-      }
-      var m1 = line.match(timeOnly);
+    /* 유튜브 '스크립트 표시' 복사·붙여넣기 파싱 */
+    var pendingTime = null;
+    for (var k = 0; k < lines.length; k++){
+      var ln = lines[k].trim();
+      if (!ln || ytNoise.test(ln)) continue;
+      var m1 = ln.match(timeOnly);
       if (m1){
         pendingTime = parseTime(m1[1]);
         continue;
       }
-      var m2 = line.match(timeText);
+      var m2 = ln.match(timeText);
       if (m2 && parseTime(m2[1]) != null){
-        pushLine(parseTime(m2[1]), m2[2]);
+        var cleaned2 = cleanCaptionText(m2[2]);
+        if (cleaned2) out.push({ t: parseTime(m2[1]), text: cleaned2 });
         pendingTime = null;
         continue;
       }
+      var cleaned = cleanCaptionText(ln);
+      if (!cleaned) continue;
       if (pendingTime != null){
-        pushLine(pendingTime, line);
+        out.push({ t: pendingTime, text: cleaned });
         pendingTime = null;
       } else if (out.length){
-        var extra = cleanCaptionText(line);
-        if (extra && out[out.length - 1].text.indexOf(extra) === -1){
-          out[out.length - 1].text += " " + extra;
+        if (out[out.length - 1].text.indexOf(cleaned) === -1){
+          out[out.length - 1].text += " " + cleaned;
         }
       } else {
-        pushLine(null, line);
+        out.push({ t: null, text: cleaned });
       }
     }
     return out;
@@ -1163,17 +1251,23 @@
     mgBtn.classList.toggle("on", mergePara);
   }
 
-  function runExtract(){
+  function runExtract(silent){
     var msg = $("tsMsg");
     if (!$("transcriptInput").value.trim()){
-      msg.textContent = "스크립트를 먼저 붙여넣어 주세요.";
-      msg.className = "msg err"; return;
+      if (!silent){
+        msg.textContent = "스크립트를 먼저 붙여넣거나 자막 파일을 열어 주세요.";
+        msg.className = "msg err";
+      }
+      return;
     }
-    var r = validRange(true); if (!r) return;
+    var r = validRange(!silent); if (!r) return;
     var timed = parseTranscript($("transcriptInput").value).filter(function(l){ return l.t != null; });
     if (!timed.length){
-      msg.textContent = "타임스탬프를 찾지 못했습니다. 유튜브 '스크립트 표시'나 VTT/SRT 자막을 그대로 붙여넣어 주세요.";
-      msg.className = "msg err"; return;
+      if (!silent){
+        msg.textContent = "타임스탬프를 찾지 못했습니다. 유튜브 '스크립트 표시'나 VTT/SRT 자막을 그대로 넣어 주세요.";
+        msg.className = "msg err";
+      }
+      return;
     }
     var picked = extractRangeLines(timed, r.start, r.end, bufferSec);
     if (!picked.length){
@@ -1186,27 +1280,23 @@
     msg.className = "msg ok";
   }
 
-  $("extractBtn").addEventListener("click", runExtract);
+  $("extractBtn").addEventListener("click", function(){ runExtract(false); });
   $("tsToggleBtn").addEventListener("click", function(){
     includeTs = !includeTs;
     if (includeTs) mergePara = false;
     syncTranscriptButtons();
-    saveState();
-    if ($("transcriptOut").value) runExtract();
+    if ($("transcriptOut").value) runExtract(true);
   });
   $("mergeToggleBtn").addEventListener("click", function(){
     mergePara = !mergePara;
     if (mergePara) includeTs = false;
     syncTranscriptButtons();
-    saveState();
-    if ($("transcriptOut").value) runExtract();
+    if ($("transcriptOut").value) runExtract(true);
   });
   $("bufferSelect").addEventListener("change", function(){
     bufferSec = parseInt(this.value, 10) || 0;
-    saveState();
-    if ($("transcriptOut").value) runExtract();
+    if ($("transcriptOut").value) runExtract(true);
   });
-  $("transcriptInput").addEventListener("input", saveState);
 
   $("copyOutBtn").addEventListener("click", function(){
     if (!$("transcriptOut").value){ toast("추출 결과가 없습니다."); return; }
@@ -1239,7 +1329,12 @@
   function searchKeyword(){
     var kw = $("kwInput").value.trim();
     var box = $("kwResults");
-    if (!kw){ toast("찾을 키워드를 입력하세요."); return; }
+    if (!kw){
+      box.innerHTML = "";
+      box.classList.remove("show");
+      toast("찾을 키워드를 입력하세요.");
+      return;
+    }
     if (!$("transcriptInput").value.trim()){ toast("스크립트를 먼저 붙여넣어 주세요."); return; }
     var kwLower = kw.toLowerCase();
     var all = parseTranscript($("transcriptInput").value).filter(function(l){ return l.t != null; });
@@ -1270,7 +1365,7 @@
           if (d) autoEnd = Math.min(Math.floor(d), autoEnd);
           $("endInput").value = fmt(autoEnd > l.t ? autoEnd : l.t + 10);
         }
-        refreshDerived(); saveState();
+        refreshDerived();
         seekToTime(l.t);
         window.scrollTo({top:0,behavior:"smooth"});
         toast(fmt(l.t) + " 지점으로 이동하고 시작·끝 구간을 맞췄습니다.");
@@ -1281,6 +1376,12 @@
   }
   $("kwBtn").addEventListener("click", searchKeyword);
   $("kwInput").addEventListener("keydown", function(e){ if (e.key === "Enter") searchKeyword(); });
+  $("kwInput").addEventListener("input", function(){
+    if (!this.value.trim()){
+      $("kwResults").innerHTML = "";
+      $("kwResults").classList.remove("show");
+    }
+  });
 
   /* ---------- 명령 복사 ---------- */
   document.querySelectorAll("[data-copy]").forEach(function(btn){
@@ -1295,42 +1396,38 @@
   $("resetAllBtn").addEventListener("click", function(){
     var btn = this;
     armConfirm(btn, "전체 초기화", function(){
-    stopSegWatch();
-    try { localStorage.removeItem(STORAGE_KEY); } catch(e){}
-    videoId = null; pendingVideoId = null; segments = []; editingIdx = -1;
-    includeTs = true; mergePara = false; bufferSec = 0; loopOn = false;
-    $("urlInput").value = "";
-    $("urlMsg").textContent = "";
-    $("startInput").value = "0:00";
-    $("endInput").value = "1:00";
-    $("segTitle").value = "";
-    $("transcriptInput").value = "";
-    $("transcriptOut").value = "";
-    $("tsMsg").textContent = "";
-    $("kwInput").value = "";
-    $("kwResults").innerHTML = "";
-    $("kwResults").classList.remove("show");
-    $("bufferSelect").value = "0";
-    $("exportWithScript").checked = true;
-    $("loopBtn").classList.remove("on");
-    $("loopBtn").setAttribute("aria-pressed", "false");
-    if (embedFrame){ embedFrame.remove(); embedFrame = null; }
-    player = null; playerReady = false;
-    currentRate = 1;
-    document.querySelectorAll("[data-rate]").forEach(function(b){
-      b.classList.toggle("on", b.getAttribute("data-rate") === "1");
-    });
-    $("nowTime").textContent = "--:--";
-    $("playerEmpty").style.display = "flex";
-    syncTranscriptButtons();
-    refreshDerived();
-    renderSegments();
-    toast("모든 작업 내용을 초기화했습니다.");
+      clearEmbed();
+      videoId = null; segments = []; editingIdx = -1;
+      includeTs = true; mergePara = false; bufferSec = 0; loopOn = false;
+      $("urlInput").value = "";
+      $("urlMsg").textContent = "";
+      $("startInput").value = "0:00";
+      $("endInput").value = "1:00";
+      $("segTitle").value = "";
+      $("transcriptInput").value = "";
+      $("transcriptOut").value = "";
+      $("tsMsg").textContent = "";
+      $("kwInput").value = "";
+      $("kwResults").innerHTML = "";
+      $("kwResults").classList.remove("show");
+      $("bufferSelect").value = "0";
+      $("exportWithScript").checked = true;
+      $("loopBtn").classList.remove("on");
+      $("loopBtn").setAttribute("aria-pressed", "false");
+      currentRate = 1;
+      document.querySelectorAll("[data-rate]").forEach(function(b){
+        b.classList.toggle("on", b.getAttribute("data-rate") === "1");
+      });
+      $("nowTime").textContent = "--:--";
+      $("playerEmpty").style.display = "flex";
+      syncTranscriptButtons();
+      refreshDerived();
+      renderSegments();
+      toast("모든 작업 내용을 초기화했습니다.");
     });
   });
 
   syncTranscriptButtons();
-  restoreState();
   refreshDerived();
   renderSegments();
 })();
